@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8">
+  <title>Conversió JSON ↔ XML</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 960px; margin: 40px auto; padding: 0 20px; background: #f5f5f5; }
+    h1 { color: #4a148c; }
+    .container { display: flex; gap: 16px; align-items: flex-start; }
+    textarea {
+      width: 100%; height: 220px; font-family: monospace;
+      font-size: 13px; padding: 10px; border: 1px solid #ccc;
+      border-radius: 6px; resize: vertical; box-sizing: border-box;
+    }
+    .buttons { display: flex; flex-direction: column; gap: 12px; padding-top: 70px; }
+    button {
+      padding: 10px 14px; background: #6200ea; color: white;
+      border: none; border-radius: 6px; cursor: pointer; font-size: 13px;
+      white-space: nowrap;
+    }
+    button:hover { background: #3700b3; }
+    button.secondary { background: #018786; }
+    button.secondary:hover { background: #005457; }
+    button.pokemon { background: #e65100; }
+    button.pokemon:hover { background: #bf360c; }
+    label { font-weight: bold; display: block; margin-bottom: 6px; color: #333; }
+    .error { color: #b00020; margin-top: 10px; font-size: 14px; }
+    .panel { flex: 1; }
+    #pokemon-img { display: block; margin: 20px auto; width: 150px; }
+  </style>
+</head>
+<body>
+  <h1>Conversió JSON ↔ XML</h1>
+  <div class="container">
+    <div class="panel">
+      <label>Entrada:</label>
+      <textarea id="input" placeholder='{ "id": 1, "nom": "Anna", "edat": 20, "curs": "DAW" }'></textarea>
+    </div>
+    <div class="buttons">
+      //Activitat 1 
+      <button class="secondary" onclick="convertirMajuscules()">Majúscules</button>
+      <button onclick="convertir('json-to-xml', false)">JSON → XML (v1)</button>
+      <button onclick="convertir('xml-to-json', true)">XML → JSON (v1)</button>
+      <!-- Activitat 2 -->
+      <button onclick="convertir('json-to-xml-v2', false)">JSON → XML (xml-js)</button>
+      <button onclick="convertir('xml-to-json-v2', true)">XML → JSON (xml-js)</button>
+      <!-- Activitat 3 -->
+      <button class="pokemon" onclick="convertirPokemon()">Pokémon → XML</button>
+      <button class="pokemon" onclick="mostrarHabilitats()">Habilitats</button>
+      <button class="pokemon" onclick="mostrarImatge()">Imatge</button>
+    </div>
+    <div class="panel">
+      <label>Resultat:</label>
+      <textarea id="output" readonly placeholder="El resultat apareixerà aquí..."></textarea>
+    </div>
+  </div>
+  <p class="error" id="error"></p>
+
+  <script>
+    const BASE = "http://localhost:3000";
+
+    async function convertirMajuscules() {
+      const data = document.getElementById("input").value.trim();
+      const error = document.getElementById("error");
+      error.textContent = "";
+      try {
+        const res = await fetch(`${BASE}/convert`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data })
+        });
+        const json = await res.json();
+        document.getElementById("output").value = json.result;
+      } catch (e) {
+        error.textContent = "Error de connexió amb el servidor.";
+      }
+    }
+
+    async function convertir(ruta, isXmlToJson) {
+      const input = document.getElementById("input").value.trim();
+      const output = document.getElementById("output");
+      const error = document.getElementById("error");
+      error.textContent = "";
+      const contentType = isXmlToJson ? "application/xml" : "application/json";
+      try {
+        const body = isXmlToJson ? input : JSON.stringify(JSON.parse(input));
+        const res = await fetch(`${BASE}/${ruta}`, {
+          method: "POST",
+          headers: { "Content-Type": contentType },
+          body: body
+        });
+        const result = await res.text();
+        if (!res.ok) {
+          error.textContent = result;
+          return;
+        }
+        output.value = isXmlToJson ? JSON.stringify(JSON.parse(result), null, 2) : result;
+      } catch (e) {
+        error.textContent = "Error: comprova que el format sigui correcte.";
+      }
+    }
+
+    // Activitat 3: PokeAPI
+    async function convertirPokemon() {
+      const data = document.getElementById("input").value.trim();
+      const error = document.getElementById("error");
+      error.textContent = "";
+      try {
+        const res = await fetch(`${BASE}/convertPokemon`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data })
+        });
+        const json = await res.json();
+        document.getElementById("output").value = json.result;
+      } catch (e) {
+        error.textContent = "Error de connexió amb el servidor.";
+      }
+    }
+
+    async function mostrarHabilitats() {
+      const data = document.getElementById("input").value.trim();
+      const error = document.getElementById("error");
+      error.textContent = "";
+      try {
+        const resPoke = await fetch(`https://pokeapi.co/api/v2/pokemon/${data}`);
+        const pokemonJson = await resPoke.json();
+        let text = "Habilitats de " + data + ":\n";
+        pokemonJson.abilities.forEach(a => {
+          text += "- " + a.ability.name + "\n";
+        });
+        document.getElementById("output").value = text;
+      } catch (e) {
+        error.textContent = "Error: Pokémon no trobat.";
+      }
+    }
+
+    async function mostrarImatge() {
+      const data = document.getElementById("input").value.trim();
+      const error = document.getElementById("error");
+      error.textContent = "";
+      try {
+        const resPoke = await fetch(`https://pokeapi.co/api/v2/pokemon/${data}`);
+        const pokemonJson = await resPoke.json();
+        const spriteUrl = pokemonJson.sprites.front_default;
+
+        const imgAnterior = document.getElementById("pokemon-img");
+        if (imgAnterior) imgAnterior.remove();
+
+        // Creem la imatge amb createElement
+        const img = document.createElement("img");
+        img.src = spriteUrl;
+        img.id = "pokemon-img";
+        document.body.appendChild(img);
+
+        document.getElementById("output").value = "Imatge de " + data + " mostrada!";
+      } catch (e) {
+        error.textContent = "Error: Pokémon no trobat.";
+      }
+    }
+  </script>
+</body>
+</html>
